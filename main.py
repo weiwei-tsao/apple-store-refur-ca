@@ -128,27 +128,38 @@ async def check_stock_job(context: ContextTypes.DEFAULT_TYPE) -> None:
             logger.warning(f"Failed to fetch page. Status: {response.status_code}")
             return
 
-        soup = BeautifulSoup(response.text, 'html.parser')
-        product_tiles = soup.select('.rf-refurbished-tracker-product-tile')
-        
+        # Apple's refurbished page is JS-rendered. Product data is embedded
+        # in a REFURB_GRID_BOOTSTRAP JSON object in the raw HTML source.
         found_items = []
-        for tile in product_tiles:
-            try:
-                title_elem = tile.select_one('.rf-refurbished-tracker-product-title')
-                price_elem = tile.select_one('.rf-refurbished-tracker-product-current-price')
-                link_elem = tile.select_one('a')
+        match = re.search(r'window\.REFURB_GRID_BOOTSTRAP\s*=\s*(\{.*?\});', response.text, re.DOTALL)
+        if not match:
+            logger.warning("Could not find REFURB_GRID_BOOTSTRAP data in page source.")
+            return
 
-                if not title_elem or not price_elem:
+        try:
+            data = json.loads(match.group(1))
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse REFURB_GRID_BOOTSTRAP JSON: {e}")
+            return
+
+        for tile in data.get('tiles', []):
+            try:
+                # Filter to Mac Mini only (the bootstrap data includes all Mac models)
+                model = tile.get('filters', {}).get('dimensions', {}).get('refurbClearModel', '')
+                if model != 'macmini':
                     continue
 
-                title = title_elem.text.strip()
-                price = parse_price(price_elem.text.strip())
-                link = "https://www.apple.com" + link_elem['href'] if link_elem else url
+                title = tile.get('title', '')
+                price_info = tile.get('price', {})
+                raw_amount = price_info.get('currentPrice', {}).get('raw_amount', 0)
+                price = float(raw_amount) if raw_amount else 0.0
+                detail_url = tile.get('productDetailsUrl', '')
+                link = "https://www.apple.com" + detail_url if detail_url else url
 
                 if price_min <= price <= price_max:
                     found_items.append({"title": title, "price": price, "link": link})
             except Exception as e:
-                logger.error(f"Error parsing item: {e}")
+                logger.error(f"Error parsing tile: {e}")
 
         if found_items:
             logger.info(f"Found {len(found_items)} items!")
