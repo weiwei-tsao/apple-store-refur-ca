@@ -1,12 +1,23 @@
 [MONITOR]
 URL = https://www.apple.com/ca/shop/refurbished/mac/mac-mini
-TARGET_PART = G1CG1LL/A
-CHECK_INTERVAL = 60
-TARGET_SPEC_SUBSTRING = 24GB
+# Check every 5 minutes (300 seconds)
+CHECK_INTERVAL = 300
+
+[FILTERS]
+# Price range in CAD (0 = no minimum)
+PRICE_MIN = 0
+PRICE_MAX = 2000
+
+# Minimum specs to look for (optional, leave 0 to ignore)
+# e.g. 24GB RAM, 512GB SSD
+MIN_MEMORY_GB = 0
+MIN_STORAGE_GB = 0
+
+# Keyword matching (legacy, keep empty to rely on structured filters)
+TARGET_PART = 
+TARGET_SPEC_SUBSTRING = 
 
 [NOTIFICATION]
-; Get Telegram notifications via Telegram Bot (optional)
-; To get your bot token: Talk to @BotFather on Telegram and create a new bot
-; To get your chat ID: Talk to @userinfobot on Telegram or send a message to your bot 
+; Get Telegram notifications via Telegram Bot. Replace tokens below.
 TELEGRAM_BOT_TOKEN = YOUR_BOT_TOKEN_HERE
 TELEGRAM_CHAT_ID = YOUR_CHAT_ID_HERE
