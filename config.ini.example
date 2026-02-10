@@ -1,0 +1,12 @@
+[MONITOR]
+URL = https://www.apple.com/ca/shop/refurbished/mac/mac-mini
+TARGET_PART = G1CG1LL/A
+CHECK_INTERVAL = 60
+TARGET_SPEC_SUBSTRING = 24GB
+
+[NOTIFICATION]
+; Get Telegram notifications via Telegram Bot (optional)
+; To get your bot token: Talk to @BotFather on Telegram and create a new bot
+; To get your chat ID: Talk to @userinfobot on Telegram or send a message to your bot 
+TELEGRAM_BOT_TOKEN = YOUR_BOT_TOKEN_HERE
+TELEGRAM_CHAT_ID = YOUR_CHAT_ID_HERE
