@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A Python Telegram bot that monitors Apple's Canadian Refurbished Store for Mac Mini availability. It scrapes product listings, filters by price/specs, and sends real-time Telegram notifications to subscribers.
+A Python Telegram bot that monitors Apple's Canadian Refurbished Store for Mac Mini availability. It parses product listings from embedded JSON data, filters by price/specs, and sends real-time Telegram notifications to subscribers. Features adaptive backoff to reduce polling when no stock is available.
 
 ## Running the Application
 
@@ -20,26 +20,40 @@ cp config.ini.example config.ini  # then fill in credentials
 # Run directly
 ./venv/bin/python main.py
 
-# Test Telegram connectivity
-./venv/bin/python test_telegram.py
-```
+# Run tests
+./venv/bin/pytest tests/ -v
 
-There is no automated test suite, linter, or build step configured.
+# Test Telegram connectivity
+./venv/bin/python tests/test_telegram.py
+```
 
 ## Architecture
 
-The entire application lives in `main.py` as a single-file monolith:
+```
+main.py                  # Thin entry point — wires modules together
+monitor/
+├── config.py            # Logging (JSONFormatter), load_config(), HEADERS, SUBSCRIBERS
+├── scraper.py           # fetch_and_parse(), parse_refurb_data() — Apple page parsing
+├── commands.py          # Bot command handlers: /start, /stop, /status
+└── scheduler.py         # check_stock_job(), compute_next_interval(), broadcast()
+tests/
+├── test_scraper.py      # Scraper unit tests with HTML fixture
+├── test_scheduler.py    # Backoff computation tests
+├── test_telegram.py     # Manual Telegram connectivity test
+└── fixtures/
+    └── refurb_page.html # Saved Apple refurbished page for offline testing
+```
 
-- **JSONFormatter + logging setup** — Structured JSON logs to `logs/monitor.json` (daily rotation, 30-day retention) plus human-readable console output.
-- **Configuration** — `configparser` reads `config.ini` at startup and re-reads it each monitoring cycle, enabling runtime config changes without restart.
-- **Subscriber management** — In-memory `set` of chat IDs (not persisted across restarts). Seeded from `config.ini`'s `TELEGRAM_CHAT_ID`.
-- **Bot commands** — `/start` (subscribe), `/stop` (unsubscribe), `/status` (health check). Registered as handlers on `python-telegram-bot`'s `Application`.
-- **Stock monitoring** — `check_stock_job()` runs on a repeating job queue interval (default 300s). Fetches Apple's refurbished page, parses with BeautifulSoup using CSS selectors (`.rf-refurbished-tracker-product-tile`, etc.), filters by price range and spec substrings, broadcasts Markdown-formatted results to all subscribers.
-- **Bot lifecycle** — Uses `python-telegram-bot` v20.8 async polling mode with `Application.run_polling()`.
+### Key modules
+
+- **`monitor/config.py`** — Structured JSON logs to `logs/monitor.json` (daily rotation, 30-day retention) plus console output. `configparser` reads `config.ini` at startup and re-reads each monitoring cycle for runtime config changes. In-memory `SUBSCRIBERS` set seeded from config.
+- **`monitor/scraper.py`** — Extracts `REFURB_GRID_BOOTSTRAP` JSON from Apple's page source (the page is JS-rendered, so raw HTML has no product tiles). Filters tiles by `refurbClearModel == "macmini"` and price range.
+- **`monitor/commands.py`** — `/start` (subscribe), `/stop` (unsubscribe), `/status` (health check with current interval and backoff state).
+- **`monitor/scheduler.py`** — Self-scheduling job with adaptive exponential backoff. Doubles check interval every 3 consecutive empty results, caps at `MAX_INTERVAL` (default 30 min). Adds random jitter (0-60s) to avoid bot-like periodic patterns. Sends heartbeat every 2 hours at max backoff.
 
 ## Key Configuration (config.ini)
 
-- `[MONITOR]` — Target URL, check interval in seconds
+- `[MONITOR]` — Target URL, `CHECK_INTERVAL` (base seconds), `MAX_INTERVAL` (backoff cap)
 - `[FILTERS]` — Price range (CAD), minimum memory/storage, target part number, spec substring
 - `[NOTIFICATION]` — Telegram bot token and default chat ID
 
@@ -49,4 +63,5 @@ The entire application lives in `main.py` as a single-file monolith:
 
 - Commit messages follow semantic format: `feat:`, `fix:`, `chore:`, `test:`
 - Web scraping uses a Chrome User-Agent header to avoid blocks
-- Apple Store HTML selectors are hardcoded — changes to Apple's site structure will break parsing
+- Apple Store data extraction relies on `REFURB_GRID_BOOTSTRAP` JS variable — changes to Apple's page structure will break parsing
+- Tests use pytest; run with `./venv/bin/pytest tests/ -v`

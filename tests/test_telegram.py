@@ -31,7 +31,7 @@ def test_telegram():
         response = requests.post(url, json=payload)
         print(f"Status Code: {response.status_code}")
         print(f"Response: {response.text}")
-        
+
         if response.status_code == 200:
             print("\n✅ Success! You should see a message in Telegram.")
         else:

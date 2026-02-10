@@ -2,6 +2,8 @@
 URL = https://www.apple.com/ca/shop/refurbished/mac/mac-mini
 # Check every 5 minutes (300 seconds)
 CHECK_INTERVAL = 300
+# Max interval when no stock found (adaptive backoff cap, 30 min)
+MAX_INTERVAL = 1800
 
 [FILTERS]
 # Price range in CAD (0 = no minimum)
